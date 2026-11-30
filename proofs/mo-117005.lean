@@ -10,6 +10,10 @@ An odd integer `2 k + 1` is `(k + 1)^2 - k^2 + 0^2`, and an even integer `2 k` i
 
 theorem OMA.solution : type_of% @OMA.S_mo_117005.main := by
   intro a
-  obtain ⟨k, rfl⟩ | ⟨k, rfl⟩ := a.even_or_odd
-  · exact ⟨k, k - 1, 1, 2, 2, 2, le_rfl, le_rfl, le_rfl, -1, 1, .inr rfl, .inl rfl, by ring⟩
-  · exact ⟨k + 1, k, 0, 2, 2, 2, le_rfl, le_rfl, le_rfl, -1, 1, .inr rfl, .inl rfl, by ring⟩
+  rcases Int.even_or_odd a with ⟨k, hk⟩ | ⟨k, hk⟩
+  · refine ⟨k, k - 1, 1, 2, 2, 2, le_rfl, le_rfl, le_rfl, -1, 1, Or.inr rfl, Or.inl rfl, ?_⟩
+    rw [hk]
+    ring
+  · refine ⟨k + 1, k, 0, 2, 2, 2, le_rfl, le_rfl, le_rfl, -1, 1, Or.inr rfl, Or.inl rfl, ?_⟩
+    rw [hk]
+    ring
