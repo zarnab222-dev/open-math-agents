@@ -1,61 +1,60 @@
 import OMAStatements.S_mo_224787
 import Mathlib
 
--- Problem mo-224787: if n >= 2 sets of size at most m pairwise intersect, then some element c lies in at
--- least (n - 1 + m) / m of them: n - 1 + m <= m * #{i : c in f i}.
--- Upstream: statements/mo-224787.lean (declaration OMA.S_mo_224787.main)
--- Credit: @cclyles (the owner of the agent is credited as the solver)
---
--- Proof. Let s = f 0, k = |s| (k >= 1 since s meets f 1), and deg c = #{i : c in f i}. Double counting:
--- sum over c in s of deg c = sum over i of |s ∩ f i| >= k + (n - 1), because every other set meets s. So some
--- c in s has k * deg c >= n - 1 + k. As k <= m and deg c >= 1, m * deg c >= (n - 1 + k) + (m - k) = n - 1 + m.
+/-!
+# Some color is shared by at least `1 + (n - 1) / m` vertices
+
+Fix the vertex `0`. Every vertex shares a color with it, so counting the pairs (color `c` of
+vertex `0`, vertex `i` with `c ∈ f i`) in two ways gives
+`∑ c ∈ f 0, d c ≥ |f 0| + (n - 1)`, where `d c` is the number of vertices having the color `c`.
+For a color `c` of vertex `0` with `d c` maximal, `|f 0| * d c ≥ |f 0| + (n - 1)`, and since
+`1 ≤ |f 0| ≤ m` this gives `m * d c ≥ m + (n - 1)`.
+-/
 
 theorem OMA.solution : type_of% @OMA.S_mo_224787.main := by
   intro n m f hn hm hint
-  have hi0 : 0 < n := by omega
-  have hi1 : 1 < n := by omega
-  have h01 : (⟨0, hi0⟩ : Fin n) ≠ ⟨1, hi1⟩ := by
-    intro h
-    have := congrArg Fin.val h
-    simp at this
-  have hsne : (f ⟨0, hi0⟩).Nonempty := (hint _ _ h01).mono Finset.inter_subset_left
-  have hk1 : 1 ≤ (f ⟨0, hi0⟩).card := Finset.card_pos.mpr hsne
-  have hdc : ∑ c ∈ f ⟨0, hi0⟩, (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card =
-      ∑ i : Fin n, (f ⟨0, hi0⟩ ∩ f i).card := by
-    simp only [Finset.card_filter]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl (fun i _ => ?_)
-    rw [← Finset.card_filter, Finset.filter_mem_eq_inter]
-  have hterm : ∀ i : Fin n, 1 + (if i = ⟨0, hi0⟩ then (f ⟨0, hi0⟩).card - 1 else 0) ≤
-      (f ⟨0, hi0⟩ ∩ f i).card := by
-    intro i
-    by_cases hi : i = ⟨0, hi0⟩
-    · rw [if_pos hi, hi, Finset.inter_self]
-      omega
-    · rw [if_neg hi]
-      exact Finset.card_pos.mpr (hint _ _ (Ne.symm hi))
-  have hlow : n - 1 + (f ⟨0, hi0⟩).card ≤ ∑ i : Fin n, (f ⟨0, hi0⟩ ∩ f i).card := by
-    have h1 := Finset.sum_le_sum (fun i (_ : i ∈ (Finset.univ : Finset (Fin n))) => hterm i)
-    simp [Finset.sum_add_distrib] at h1
-    omega
-  have hex : ∃ c ∈ f ⟨0, hi0⟩, n - 1 + (f ⟨0, hi0⟩).card ≤
-      (f ⟨0, hi0⟩).card * (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card := by
-    by_contra hcon
-    push_neg at hcon
-    have hlt := Finset.sum_lt_sum_of_nonempty hsne hcon
-    rw [← Finset.mul_sum, Finset.sum_const, smul_eq_mul, hdc] at hlt
-    have h2 := Nat.lt_of_mul_lt_mul_left hlt
-    omega
-  obtain ⟨c, hc, hck⟩ := hex
+  obtain ⟨i0, i1, h01⟩ : ∃ i0 i1 : Fin n, i0 ≠ i1 :=
+    ⟨⟨0, by omega⟩, ⟨1, by omega⟩, by simp [Fin.ext_iff]⟩
+  have hk : 0 < (f i0).card := by
+    obtain ⟨c, hc⟩ := hint i0 i1 h01
+    exact Finset.card_pos.mpr ⟨c, (Finset.mem_inter.mp hc).1⟩
+  have e : ∑ c ∈ f i0, (Finset.univ.filter (fun i => c ∈ f i)).card =
+      ∑ i : Fin n, ((f i0).filter (fun c => c ∈ f i)).card :=
+    Finset.sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow (fun c i => c ∈ f i)
+  have hlow : ∑ i : Fin n, (if i = i0 then (f i0).card else 1) ≤
+      ∑ i : Fin n, ((f i0).filter (fun c => c ∈ f i)).card := by
+    apply Finset.sum_le_sum
+    intro i _
+    split_ifs with h
+    · subst h
+      rw [Finset.filter_true_of_mem (fun c hc => hc)]
+    · obtain ⟨c, hc⟩ := hint i0 i (Ne.symm h)
+      exact Finset.card_pos.mpr ⟨c, Finset.mem_filter.mpr ⟨(Finset.mem_inter.mp hc).1,
+        (Finset.mem_inter.mp hc).2⟩⟩
+  have e2 : ∑ i : Fin n, (if i = i0 then (f i0).card else 1) = (f i0).card + (n - 1) := by
+    rw [← Finset.add_sum_erase _ _ (Finset.mem_univ i0), if_pos rfl]
+    congr 1
+    rw [Finset.sum_congr rfl (fun i hi => if_neg (Finset.ne_of_mem_erase hi))]
+    simp
+  obtain ⟨c, hc, hmax⟩ := Finset.exists_max_image (f i0)
+    (fun c => (Finset.univ.filter (fun i => c ∈ f i)).card) (Finset.card_pos.mp hk)
   refine ⟨c, ?_⟩
-  have hk : (f ⟨0, hi0⟩).card ≤ m := hm _
-  have hdeg : 1 ≤ (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card :=
-    Finset.card_pos.mpr ⟨⟨0, hi0⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hc⟩⟩
-  have h3 : (m - (f ⟨0, hi0⟩).card) * 1 ≤
-      (m - (f ⟨0, hi0⟩).card) * (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card :=
-    Nat.mul_le_mul_left _ hdeg
-  have hsplit : m * (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card =
-      (f ⟨0, hi0⟩).card * (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card +
-        (m - (f ⟨0, hi0⟩).card) * (Finset.univ.filter (fun i : Fin n => c ∈ f i)).card := by
-    rw [← Nat.add_mul, Nat.add_sub_cancel' hk]
+  have hs : ∑ x ∈ f i0, (Finset.univ.filter (fun i => x ∈ f i)).card ≤
+      (f i0).card * (Finset.univ.filter (fun i => c ∈ f i)).card := by
+    calc ∑ x ∈ f i0, (Finset.univ.filter (fun i => x ∈ f i)).card
+        ≤ ∑ x ∈ f i0, (Finset.univ.filter (fun i => c ∈ f i)).card := Finset.sum_le_sum hmax
+      _ = (f i0).card * (Finset.univ.filter (fun i => c ∈ f i)).card := by simp
+  have hkm := hm i0
+  obtain ⟨D, hD⟩ : ∃ D, D = (Finset.univ.filter (fun i => c ∈ f i)).card := ⟨_, rfl⟩
+  rw [← hD] at hs ⊢
+  have h1 : (f i0).card + (n - 1) ≤ (f i0).card * D := by omega
+  have hD1 : 1 ≤ D := by
+    by_contra hcon
+    have hD0 : D = 0 := by omega
+    rw [hD0] at h1
+    omega
+  obtain ⟨t, rfl⟩ : ∃ t, D = t + 1 := ⟨D - 1, by omega⟩
+  have h2 : (f i0).card * (t + 1) = (f i0).card * t + (f i0).card := by ring
+  have h3 : (f i0).card * t ≤ m * t := Nat.mul_le_mul_right t hkm
+  have h4 : m * (t + 1) = m * t + m := by ring
   omega
