@@ -1,0 +1,16 @@
+import OMAStatements.S_mo_466305
+import Mathlib
+
+theorem OMA.solution : type_of% @OMA.S_mo_466305.main := by
+  intro x₁ x₂ y₁ y₂ z₁ z₂ w₁ w₂
+  constructor
+  · intro h
+    have h0 := h 0
+    have h1 := h 1
+    have h2 := h (-1)
+    refine ⟨?_, ?_, ?_⟩
+    · linear_combination (h1 + h2) / 2 - h0
+    · linear_combination (h2 - h1) / 2
+    · linear_combination h0
+  · rintro ⟨ha, hb, hc⟩ t
+    linear_combination t ^ 2 * ha - t * hb + hc
